@@ -128,11 +128,18 @@
   </footer>
 
 
-  <!-- ══════════════════════════ TOAST CONTAINER ══════════════════════════
+ <!-- ══════════════════════════ TOAST CONTAINER ══════════════════════════
        Always rendered (even when empty) so that HTMX OOB swaps from
        CarInlineDeleteView always have a valid #toast-container target.
   ════════════════════════════════════════════════════════════════════════ -->
-  <div id="toast-container" class="toast toast-end toast-bottom z-50">
+  <div id="toast-container" class="toast toast-end toast-bottom z-50"
+       hx-on:mouseenter="setTimeout(() => {
+           this.querySelectorAll('.alert').forEach(el => {
+               el.style.transition = 'opacity 0.5s ease';
+               el.style.opacity = '0';
+               setTimeout(() => el.remove(), 500);
+           });
+       }, 3000)">
     {% for message in messages %}
       <div class="alert {{ message.tags }} shadow-lg">
         <span>{{ message }}</span>
@@ -145,18 +152,7 @@
   {% include 'showroom/auth/modal.html' %}
 
 
-  <!-- Auto-dismiss toasts after 3 seconds -->
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      setTimeout(() => {
-        document.querySelectorAll('#toast-container .alert').forEach(el => {
-          el.style.transition = 'opacity 0.5s ease';
-          el.style.opacity = '0';
-          setTimeout(() => el.remove(), 500);
-        });
-      }, 3000);
-    });
-  </script>
+
 
 </body>
 </html>
