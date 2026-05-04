@@ -1,24 +1,35 @@
 {% extends 'showroom/base.html' %}
 {% block title %}Sellers{% endblock %}
+
 {% block content %}
-<h1>Sellers</h1>
-<a href="{% url 'seller-create' %}">+ Add Seller</a>
+<div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+  <div>
+    <h1 class="text-3xl font-bold">Sellers</h1>
+    <p class="text-base-content/60 mt-1">All sales staff across all branches</p>
+  </div>
+  <a href="{% url 'seller-create' %}" class="btn btn-primary">+ Add Seller</a>
+</div>
 
 <!--
-  Same HTMX pattern as car_list.html but targeting seller_cards.html
-  distinct() in the view prevents duplicate cards when M2M matches multiple rows
+  HTMX live search — same pattern as car_list.html
+  SellerSearchView returns partials/seller_cards.html
 -->
-<input
-  type="search"
-  name="q"
-  placeholder="Search by name or branch..."
-  hx-get="{% url 'seller-search' %}"
-  hx-trigger="keyup changed delay:300ms"
-  hx-target="#seller-results"
-  hx-swap="innerHTML"
->
+<div class="form-control mb-6">
+  <div class="join w-full max-w-md">
+    <input
+      type="search"
+      name="q"
+      placeholder="Search by name or branch…"
+      hx-get="{% url 'seller-search' %}"
+      hx-trigger="keyup changed delay:300ms"
+      hx-target="#seller-results"
+      hx-swap="innerHTML"
+      class="input input-bordered join-item w-full"
+    >
+    <button class="btn join-item btn-neutral">🔍</button>
+  </div>
+</div>
 
-<!-- Initial full list rendered by the server -->
 <div id="seller-results">
   {% include 'showroom/partials/seller_cards.html' %}
 </div>

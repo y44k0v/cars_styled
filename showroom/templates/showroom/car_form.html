@@ -1,13 +1,169 @@
 {% extends 'showroom/base.html' %}
-{% block title %}
-  {% if object %}Edit Car{% else %}Add Car{% endif %}
-{% endblock %}
+{% block title %}{% if object %}Edit Car{% else %}Add Car{% endif %}{% endblock %}
+
 {% block content %}
-<h1>{% if object %}Edit {{ object }}{% else %}Add a Car{% endif %}</h1>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Save</button>
-  <a href="{% url 'car-list' %}">Cancel</a>
-</form>
+
+<div class="breadcrumbs text-sm mb-6">
+  <ul>
+    <li><a href="{% url 'car-list' %}">Cars</a></li>
+    <li>{% if object %}Edit {{ object }}{% else %}Add Car{% endif %}</li>
+  </ul>
+</div>
+
+<div class="max-w-2xl mx-auto">
+  <div class="card bg-base-200 shadow-lg">
+    <div class="card-body">
+
+      <h1 class="card-title text-2xl mb-4">
+        {% if object %}✏️ Edit {{ object }}{% else %}🚗 Add a New Car{% endif %}
+      </h1>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <!-- Make -->
+        <div class="form-control mb-4">
+          <label class="label" for="id_make">
+            <span class="label-text font-medium">Make</span>
+          </label>
+          <input type="text" name="make" id="id_make"
+                 value="{{ form.make.value|default:'' }}"
+                 placeholder="e.g. Toyota"
+                 class="input input-bordered w-full
+                   {% if form.make.errors %}input-error{% endif %}">
+          {% for error in form.make.errors %}
+            <label class="label">
+              <span class="label-text-alt text-error">{{ error }}</span>
+            </label>
+          {% endfor %}
+        </div>
+
+        <!-- Model -->
+        <div class="form-control mb-4">
+          <label class="label" for="id_model">
+            <span class="label-text font-medium">Model</span>
+          </label>
+          <input type="text" name="model" id="id_model"
+                 value="{{ form.model.value|default:'' }}"
+                 placeholder="e.g. Camry"
+                 class="input input-bordered w-full
+                   {% if form.model.errors %}input-error{% endif %}">
+          {% for error in form.model.errors %}
+            <label class="label">
+              <span class="label-text-alt text-error">{{ error }}</span>
+            </label>
+          {% endfor %}
+        </div>
+
+        <!-- Year + Price -->
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div class="form-control">
+            <label class="label" for="id_year">
+              <span class="label-text font-medium">Year</span>
+            </label>
+            <input type="number" name="year" id="id_year"
+                   value="{{ form.year.value|default:'' }}"
+                   placeholder="2023"
+                   class="input input-bordered w-full
+                     {% if form.year.errors %}input-error{% endif %}">
+            {% for error in form.year.errors %}
+              <label class="label">
+                <span class="label-text-alt text-error">{{ error }}</span>
+              </label>
+            {% endfor %}
+          </div>
+
+          <div class="form-control">
+            <label class="label" for="id_price">
+              <span class="label-text font-medium">Price ($)</span>
+            </label>
+            <input type="number" name="price" id="id_price"
+                   step="0.01"
+                   value="{{ form.price.value|default:'' }}"
+                   placeholder="29999.99"
+                   class="input input-bordered w-full
+                     {% if form.price.errors %}input-error{% endif %}">
+            {% for error in form.price.errors %}
+              <label class="label">
+                <span class="label-text-alt text-error">{{ error }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Transmission -->
+        <div class="form-control mb-4">
+          <label class="label" for="id_transmission">
+            <span class="label-text font-medium">Transmission</span>
+          </label>
+          <select name="transmission" id="id_transmission"
+                  class="select select-bordered w-full">
+            {% for value, label in form.fields.transmission.choices %}
+              <option value="{{ value }}"
+                {% if form.transmission.value == value %}selected{% endif %}>
+                {{ label }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Branch -->
+        <div class="form-control mb-4">
+          <label class="label" for="id_branch">
+            <span class="label-text font-medium">Branch</span>
+          </label>
+          <select name="branch" id="id_branch"
+                  class="select select-bordered w-full
+                    {% if form.branch.errors %}select-error{% endif %}">
+            <option value="">— select a branch —</option>
+            {% for value, label in form.fields.branch.choices %}
+              {% if value %}
+              <option value="{{ value }}"
+                {% if form.branch.value|stringformat:"s" == value|stringformat:"s" %}
+                  selected{% endif %}>
+                {{ label }}
+              </option>
+              {% endif %}
+            {% endfor %}
+          </select>
+          {% for error in form.branch.errors %}
+            <label class="label">
+              <span class="label-text-alt text-error">{{ error }}</span>
+            </label>
+          {% endfor %}
+        </div>
+
+        <!-- Seller -->
+        <div class="form-control mb-6">
+          <label class="label" for="id_seller">
+            <span class="label-text font-medium">Seller</span>
+          </label>
+          <select name="seller" id="id_seller"
+                  class="select select-bordered w-full">
+            <option value="">— no seller assigned —</option>
+            {% for value, label in form.fields.seller.choices %}
+              {% if value %}
+              <option value="{{ value }}"
+                {% if form.seller.value|stringformat:"s" == value|stringformat:"s" %}
+                  selected{% endif %}>
+                {{ label }}
+              </option>
+              {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Actions -->
+        <div class="card-actions justify-end gap-2">
+          <a href="{% url 'car-list' %}" class="btn btn-ghost">Cancel</a>
+          <button type="submit"
+                  class="btn {% if object %}btn-warning{% else %}btn-success{% endif %}">
+            {% if object %}💾 Save Changes{% else %}➕ Add Car{% endif %}
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}

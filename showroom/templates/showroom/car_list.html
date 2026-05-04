@@ -1,26 +1,37 @@
 {% extends 'showroom/base.html' %}
-{% block title %}All Cars{% endblock %}
+{% block title %}Cars{% endblock %}
+
 {% block content %}
-<h1>All Cars</h1>
-<a href="{% url 'car-create' %}">+ Add Car</a>
+<div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+  <div>
+    <h1 class="text-3xl font-bold">Car Inventory</h1>
+    <p class="text-base-content/60 mt-1">All vehicles across all branches</p>
+  </div>
+  <a href="{% url 'car-create' %}" class="btn btn-primary">+ Add Car</a>
+</div>
 
 <!--
-  hx-get      → the URL HTMX calls
-  hx-trigger  → fires on keyup with 300 ms debounce
-  hx-target   → the element whose HTML gets replaced
-  hx-swap     → replace the inner HTML of the target
+  HTMX live search:
+  hx-get     → CarSearchView returns partials/car_table.html
+  hx-trigger → fires 300 ms after the user stops typing
+  hx-target  → swaps the content of #car-results
 -->
-<input
-  type="search"
-  name="q"
-  placeholder="Search by make, model or branch..."
-  hx-get="{% url 'car-search' %}"
-  hx-trigger="keyup changed delay:300ms"
-  hx-target="#car-results"
-  hx-swap="innerHTML"
->
+<div class="form-control mb-6">
+  <div class="join w-full max-w-md">
+    <input
+      type="search"
+      name="q"
+      placeholder="Search by make, model or branch…"
+      hx-get="{% url 'car-search' %}"
+      hx-trigger="keyup changed delay:300ms"
+      hx-target="#car-results"
+      hx-swap="innerHTML"
+      class="input input-bordered join-item w-full"
+    >
+    <button class="btn join-item btn-neutral">🔍</button>
+  </div>
+</div>
 
-<!-- Initial full list rendered by the server -->
 <div id="car-results">
   {% include 'showroom/partials/car_table.html' %}
 </div>

@@ -1,0 +1,92 @@
+{% extends 'showroom/base.html' %}
+{% block title %}Welcome{% endblock %}
+
+{% block content %}
+
+<!-- Hero -->
+<div class="hero min-h-[40vh] bg-base-200 rounded-2xl mb-12">
+  <div class="hero-content text-center">
+    <div>
+      <h1 class="text-5xl font-bold mb-4">Find Your Next Car</h1>
+      <p class="text-lg text-base-content/60 max-w-md mx-auto mb-6">
+        Browse our inventory across {{ branches|length }} branch{{ branches|length|pluralize:"es" }}.
+        Log in to manage listings.
+      </p>
+      {% if user.is_authenticated %}
+        <a href="{% url 'car-list' %}" class="btn btn-primary btn-lg">
+          Go to Dashboard →
+        </a>
+      {% else %}
+        <button onclick="auth_modal.showModal()"
+                class="btn btn-primary btn-lg">
+          Login to Manage Inventory
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Branches -->
+<h2 class="text-2xl font-bold mb-4">Our Branches</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-12">
+  {% for branch in branches %}
+  <div class="card bg-base-200 shadow">
+    <div class="card-body p-4">
+      <h3 class="card-title text-base">{{ branch.name }}</h3>
+      <p class="text-sm text-base-content/60">{{ branch.city }}</p>
+      <div class="flex gap-2 mt-2">
+        <div class="badge badge-ghost badge-sm">
+          🚗 {{ branch.cars.count }} car{{ branch.cars.count|pluralize }}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-span-4">
+    <div class="alert alert-info">
+      <span>No branches yet. Run <code>python manage.py seed</code>.</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Latest Cars -->
+<h2 class="text-2xl font-bold mb-4">Latest Listings</h2>
+{% if cars %}
+<div class="overflow-x-auto rounded-lg shadow">
+  <table class="table table-zebra w-full">
+    <thead class="bg-base-300">
+      <tr>
+        <th>Car</th>
+        <th>Year</th>
+        <th>Price</th>
+        <th>Transmission</th>
+        <th>Branch</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for car in cars %}
+      <tr class="hover">
+        <td class="font-semibold">{{ car.make }} {{ car.model }}</td>
+        <td>{{ car.year }}</td>
+        <td class="text-success font-semibold">
+          ${{ car.price|floatformat:0 }}
+        </td>
+        <td>
+          <div class="badge badge-ghost badge-sm">
+            {{ car.get_transmission_display }}
+          </div>
+        </td>
+        <td class="text-sm">{{ car.branch.name }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+  <span>No cars listed yet.</span>
+</div>
+{% endif %}
+
+{% endblock %}

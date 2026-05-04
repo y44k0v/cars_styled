@@ -118,11 +118,23 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 # Authentication
-# Where to send unauthenticated users who hit a protected page
+# Where unauthenticated users are sent when hitting a protected page
 LOGIN_URL = '/login/'
 
-# Where to send users after a successful login
+# Where users land after a successful login
 LOGIN_REDIRECT_URL = '/'
 
-# Where to send users after logout
-LOGOUT_REDIRECT_URL = '/login/'
+# Where users land after logout — send to landing page, NOT /login/
+LOGOUT_REDIRECT_URL = '/'
+
+# django.contrib.messages is already in INSTALLED_APPS and MIDDLEWARE by default.
+# Add MESSAGE_TAGS so Django's level names map cleanly to DaisyUI alert classes.
+from django.contrib.messages import constants as message_constants
+
+MESSAGE_TAGS = {
+    message_constants.DEBUG:   'alert-info',
+    message_constants.INFO:    'alert-info',
+    message_constants.SUCCESS: 'alert-success',
+    message_constants.WARNING: 'alert-warning',
+    message_constants.ERROR:   'alert-error',
+}

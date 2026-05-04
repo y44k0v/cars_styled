@@ -1,11 +1,51 @@
 {% extends 'showroom/base.html' %}
 {% block title %}Delete Seller{% endblock %}
+
 {% block content %}
-<h1>Delete {{ object }}?</h1>
-<p>Are you sure you want to delete this seller? This cannot be undone.</p>
-<form method="post">
-  {% csrf_token %}
-  <button type="submit">Yes, delete</button>
-  <a href="{% url 'seller-list' %}">Cancel</a>
-</form>
+<div class="max-w-md mx-auto mt-16">
+  <div class="card bg-base-200 shadow-lg border border-error/30">
+    <div class="card-body text-center">
+
+      <div class="text-6xl mb-2">👤</div>
+      <h1 class="text-2xl font-bold text-error">Delete Seller?</h1>
+      <p class="text-base-content/70 mt-2">
+        You are about to permanently remove
+        <span class="font-bold text-base-content">{{ object }}</span>
+        from the system. Their assigned cars will have the seller field
+        cleared. This action cannot be undone.
+      </p>
+
+      <!-- Impact stats -->
+      <div class="stats shadow mt-4 w-full">
+        <div class="stat">
+          <div class="stat-title">Cars assigned</div>
+          <div class="stat-value text-error text-2xl">
+            {{ object.cars.count }}
+          </div>
+          <div class="stat-desc">will lose their seller</div>
+        </div>
+        <div class="stat">
+          <div class="stat-title">Branches</div>
+          <div class="stat-value text-warning text-2xl">
+            {{ object.branches.count }}
+          </div>
+          <div class="stat-desc">will lose this seller</div>
+        </div>
+      </div>
+
+      <div class="card-actions justify-center gap-4 mt-6">
+        <a href="{% url 'seller-list' %}" class="btn btn-ghost btn-wide">
+          Cancel
+        </a>
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-error btn-wide">
+            Yes, Delete
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>
 {% endblock %}

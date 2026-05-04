@@ -1,13 +1,60 @@
 {% extends 'showroom/base.html' %}
 {% block title %}Branches{% endblock %}
+
 {% block content %}
-<h1>Our 4 Branches</h1>
-<ul>
+<div class="flex items-center justify-between mb-8">
+  <div>
+    <h1 class="text-3xl font-bold">Our Branches</h1>
+    <p class="text-base-content/60 mt-1">
+      {{ branches|length }} location{{ branches|length|pluralize }} across the city
+    </p>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
   {% for branch in branches %}
-    <li>
-      <a href="{% url 'branch-detail' branch.pk %}">{{ branch }}</a>
-      &mdash; Opened: {{ branch.opened_date|date:"M d, Y" }}
-    </li>
+  <div class="card bg-base-200 shadow-md hover:shadow-xl transition-shadow duration-200">
+    <div class="card-body">
+
+      <h2 class="card-title text-lg">
+        {{ branch.name }}
+        <div class="badge badge-primary badge-outline text-xs">
+          {{ branch.city }}
+        </div>
+      </h2>
+
+      <p class="text-sm text-base-content/60">
+        Open since {{ branch.opened_date|date:"M Y" }}
+      </p>
+
+      {% if branch.notes %}
+      <p class="text-sm mt-2 line-clamp-2">{{ branch.notes }}</p>
+      {% endif %}
+
+      <div class="flex gap-4 mt-3 text-sm">
+        <span class="badge badge-ghost">
+          🚗 {{ branch.cars.count }} cars
+        </span>
+        <span class="badge badge-ghost">
+          👤 {{ branch.sellers.count }} sellers
+        </span>
+      </div>
+
+      <div class="card-actions justify-end mt-4">
+        <a href="{% url 'branch-detail' branch.pk %}"
+           class="btn btn-primary btn-sm">
+          View Branch →
+        </a>
+      </div>
+
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-span-4">
+    <div class="alert alert-info">
+      <span>No branches found. Run <code>python manage.py seed</code>.</span>
+    </div>
+  </div>
   {% endfor %}
-</ul>
+</div>
 {% endblock %}

@@ -1,22 +1,60 @@
-{# Fragment only — no {% extends %} here #}
-{% for seller in sellers %}
-  <div id="seller-{{ seller.pk }}">
-    <strong>
-      <a href="{% url 'seller-detail' seller.pk %}">{{ seller }}</a>
-    </strong>
-    &mdash;
-    {# Branches come from prefetch_related('branches') in the view #}
-    Branches:
-    {% for branch in seller.branches.all %}
-      <a href="{% url 'branch-detail' branch.pk %}">{{ branch.name }}</a>
-      {% if not forloop.last %}, {% endif %}
-    {% endfor %}
-    &mdash;
-    Active: {{ seller.is_active|yesno:"Yes,No" }}
-    &mdash;
-    <a href="{% url 'seller-update' seller.pk %}">Edit</a> |
-    <a href="{% url 'seller-delete' seller.pk %}">Delete</a>
+{# Fragment — returned by SellerSearchView and included by seller_list.html #}
+{% if sellers %}
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+  {% for seller in sellers %}
+  <div id="seller-{{ seller.pk }}"
+       class="card bg-base-200 shadow hover:shadow-lg transition-shadow duration-200">
+    <div class="card-body p-5">
+
+      <!-- Avatar + name -->
+      <div class="flex items-center gap-3 mb-3">
+        <div class="avatar placeholder">
+          <div class="bg-secondary text-secondary-content rounded-full w-12">
+            <span class="text-lg font-bold">
+              {{ seller.first_name|first }}{{ seller.last_name|first }}
+            </span>
+          </div>
+        </div>
+        <div>
+          <h3 class="font-bold text-base">
+            <a href="{% url 'seller-detail' seller.pk %}"
+               class="link link-hover">{{ seller }}</a>
+          </h3>
+          {% if seller.is_active %}
+            <div class="badge badge-success badge-sm">Active</div>
+          {% else %}
+            <div class="badge badge-ghost badge-sm">Inactive</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Branch badges -->
+      <div class="flex flex-wrap gap-1 mb-4">
+        {% for branch in seller.branches.all %}
+          <a href="{% url 'branch-detail' branch.pk %}"
+             class="badge badge-outline badge-primary badge-sm
+                    hover:badge-primary transition-colors">
+            {{ branch.name }}
+          </a>
+        {% empty %}
+          <span class="text-xs text-base-content/40">No branches assigned</span>
+        {% endfor %}
+      </div>
+
+      <!-- Actions -->
+      <div class="card-actions justify-end">
+        <a href="{% url 'seller-update' seller.pk %}"
+           class="btn btn-warning btn-xs">Edit</a>
+        <a href="{% url 'seller-delete' seller.pk %}"
+           class="btn btn-error btn-xs">Delete</a>
+      </div>
+
+    </div>
   </div>
-{% empty %}
-  <p>No sellers found.</p>
-{% endfor %}
+  {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-info mt-4">
+  <span>No sellers found matching your search.</span>
+</div>
+{% endif %}

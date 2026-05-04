@@ -1,11 +1,98 @@
 {% extends 'showroom/base.html' %}
 {% block title %}{% if object %}Edit Seller{% else %}Add Seller{% endif %}{% endblock %}
+
 {% block content %}
-<h1>{% if object %}Edit {{ object }}{% else %}Add a Seller{% endif %}</h1>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Save</button>
-  <a href="{% url 'seller-list' %}">Cancel</a>
-</form>
+
+<div class="breadcrumbs text-sm mb-6">
+  <ul>
+    <li><a href="{% url 'seller-list' %}">Sellers</a></li>
+    <li>{% if object %}Edit {{ object }}{% else %}Add Seller{% endif %}</li>
+  </ul>
+</div>
+
+<div class="max-w-xl mx-auto">
+  <div class="card bg-base-200 shadow-lg">
+    <div class="card-body">
+
+      <h1 class="card-title text-2xl mb-4">
+        {% if object %}✏️ Edit {{ object }}{% else %}👤 Add a Seller{% endif %}
+      </h1>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <!-- First name -->
+        <div class="form-control mb-4">
+          <label class="label" for="id_first_name">
+            <span class="label-text font-medium">First Name</span>
+          </label>
+          <input type="text" name="first_name" id="id_first_name"
+                 value="{{ form.first_name.value|default:'' }}"
+                 class="input input-bordered w-full
+                   {% if form.first_name.errors %}input-error{% endif %}">
+          {% for error in form.first_name.errors %}
+            <label class="label">
+              <span class="label-text-alt text-error">{{ error }}</span>
+            </label>
+          {% endfor %}
+        </div>
+
+        <!-- Last name -->
+        <div class="form-control mb-4">
+          <label class="label" for="id_last_name">
+            <span class="label-text font-medium">Last Name</span>
+          </label>
+          <input type="text" name="last_name" id="id_last_name"
+                 value="{{ form.last_name.value|default:'' }}"
+                 class="input input-bordered w-full
+                   {% if form.last_name.errors %}input-error{% endif %}">
+          {% for error in form.last_name.errors %}
+            <label class="label">
+              <span class="label-text-alt text-error">{{ error }}</span>
+            </label>
+          {% endfor %}
+        </div>
+
+        <!-- Branches (multi-select) -->
+        <div class="form-control mb-4">
+          <label class="label">
+            <span class="label-text font-medium">Branches</span>
+            <span class="label-text-alt opacity-60">
+              Hold Ctrl / Cmd to select multiple
+            </span>
+          </label>
+          <select name="branches" id="id_branches" multiple
+                  class="select select-bordered w-full h-32">
+            {% for value, label in form.fields.branches.choices %}
+            <option value="{{ value }}"
+              {% if value in form.branches.value %}selected{% endif %}>
+              {{ label }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Is active toggle -->
+        <div class="form-control mb-6">
+          <label class="label cursor-pointer justify-start gap-4">
+            <input type="checkbox" name="is_active" id="id_is_active"
+                   class="toggle toggle-success"
+                   {% if form.is_active.value %}checked{% endif %}>
+            <span class="label-text font-medium">Active seller</span>
+          </label>
+        </div>
+
+        <!-- Actions -->
+        <div class="card-actions justify-end gap-2">
+          <a href="{% url 'seller-list' %}" class="btn btn-ghost">Cancel</a>
+          <button type="submit"
+                  class="btn {% if object %}btn-warning{% else %}btn-success{% endif %}">
+            {% if object %}💾 Save Changes{% else %}➕ Add Seller{% endif %}
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}

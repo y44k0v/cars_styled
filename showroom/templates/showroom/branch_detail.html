@@ -1,51 +1,133 @@
 {% extends 'showroom/base.html' %}
 {% block title %}{{ branch.name }}{% endblock %}
+
 {% block content %}
-<h1>{{ branch.name }} — {{ branch.city }}</h1>
-<p>Opened: {{ branch.opened_date }}</p>
-<p>{{ branch.notes }}</p>
 
-<h2>Active Sellers at this branch</h2>
-<ul>
-  {% for seller in sellers %}
-    {# seller comes from ctx['sellers'] = branch.sellers.filter(is_active=True) #}
-    <li>
-      <a href="{% url 'seller-detail' seller.pk %}">{{ seller }}</a>
-    </li>
-  {% empty %}
-    <li>No active sellers.</li>
-  {% endfor %}
-</ul>
+<div class="breadcrumbs text-sm mb-6">
+  <ul>
+    <li><a href="{% url 'branch-list' %}">Branches</a></li>
+    <li>{{ branch.name }}</li>
+  </ul>
+</div>
 
-<h2>Cars at this branch</h2>
-<a href="{% url 'car-create' %}">+ Add a car</a>
-<table border="1">
-  <tr>
-    <th>Car</th><th>Year</th><th>Price</th>
-    <th>Transmission</th><th>Seller</th><th>Actions</th>
-  </tr>
-  {% for car in cars %}
-    {# car comes from ctx['cars'] = branch.cars.select_related('seller') #}
-    <tr id="car-{{ car.pk }}">
-      <td>{{ car.make }} {{ car.model }}</td>
-      <td>{{ car.year }}</td>
-      <td>${{ car.price }}</td>
-      <td>{{ car.get_transmission_display }}</td>
-      <td>{{ car.seller }}</td>
-      <td>
-        <a href="{% url 'car-update' car.pk %}">Edit</a>
-        <!-- HTMX inline delete: replaces #car-{{ car.pk }} with empty string -->
-        <button
-          hx-delete="{% url 'car-inline-delete' car.pk %}"
-          hx-target="#car-{{ car.pk }}"
-          hx-swap="outerHTML"
-          hx-confirm="Delete this car?">
-          Delete
-        </button>
-      </td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="6">No cars at this branch.</td></tr>
-  {% endfor %}
-</table>
+<!-- Header card -->
+<div class="card bg-base-200 shadow mb-8">
+  <div class="card-body">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold">{{ branch.name }}</h1>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <div class="badge badge-primary">{{ branch.city }}</div>
+          <div class="badge badge-ghost">
+            Open since {{ branch.opened_date|date:"F j, Y" }}
+          </div>
+        </div>
+        {% if branch.notes %}
+        <p class="mt-3 text-base-content/70 max-w-lg">{{ branch.notes }}</p>
+        {% endif %}
+      </div>
+      <div class="stats stats-vertical lg:stats-horizontal shadow">
+        <div class="stat">
+          <div class="stat-title">Cars</div>
+          <div class="stat-value text-primary">{{ cars|length }}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-title">Sellers</div>
+          <div class="stat-value text-secondary">{{ sellers|length }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+  <!-- Active sellers -->
+  <div>
+    <h2 class="text-xl font-bold mb-4">Active Sellers</h2>
+    <div class="flex flex-col gap-3">
+      {% for seller in sellers %}
+      <div class="card bg-base-200 shadow-sm">
+        <div class="card-body p-4 flex-row items-center gap-3">
+          <div class="avatar placeholder">
+            <div class="bg-secondary text-secondary-content rounded-full w-10">
+              <span>{{ seller.first_name|first }}{{ seller.last_name|first }}</span>
+            </div>
+          </div>
+          <div class="flex-1">
+            <p class="font-semibold text-sm">{{ seller }}</p>
+            <div class="badge badge-success badge-sm">Active</div>
+          </div>
+          <a href="{% url 'seller-detail' seller.pk %}"
+             class="btn btn-ghost btn-xs">→</a>
+        </div>
+      </div>
+      {% empty %}
+      <p class="text-base-content/50 text-sm">No active sellers.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Cars (spans 2 cols) -->
+  <div class="lg:col-span-2">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold">Cars at this Branch</h2>
+      <a href="{% url 'car-create' %}" class="btn btn-primary btn-sm">+ Add Car</a>
+    </div>
+
+    <div class="overflow-x-auto rounded-lg shadow">
+      <table class="table table-zebra w-full">
+        <thead class="bg-base-300">
+          <tr>
+            <th>Car</th>
+            <th>Year</th>
+            <th>Price</th>
+            <th>Trans.</th>
+            <th>Seller</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for car in cars %}
+          <tr id="car-{{ car.pk }}" class="hover">
+            <td class="font-medium">{{ car.make }} {{ car.model }}</td>
+            <td>{{ car.year }}</td>
+            <td class="font-semibold text-success">
+              ${{ car.price|floatformat:0 }}
+            </td>
+            <td>
+              <div class="badge badge-ghost badge-sm">
+                {{ car.get_transmission_display }}
+              </div>
+            </td>
+            <td class="text-sm">{{ car.seller }}</td>
+            <td class="text-right">
+              <div class="join">
+                <a href="{% url 'car-update' car.pk %}"
+                   class="btn btn-warning btn-xs join-item">Edit</a>
+                <button
+                  hx-delete="{% url 'car-inline-delete' car.pk %}"
+                  hx-target="#car-{{ car.pk }}"
+                  hx-swap="outerHTML"
+                  hx-confirm="Permanently delete {{ car }}?"
+                  class="btn btn-error btn-xs join-item">
+                  Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6"
+                class="text-center text-base-content/50 py-8">
+              No cars at this branch yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
 {% endblock %}

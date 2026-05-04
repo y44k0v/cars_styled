@@ -1,36 +1,162 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="night">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Dealership{% endblock %}</title>
-</head>
-<!-- hx-headers sends the CSRF token with every HTMX request -->
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <nav>
-  {% if user.is_authenticated %}
-    <a href="{% url 'branch-list' %}">Branches</a> |
-    <a href="{% url 'car-list' %}">Cars</a> |
-    <a href="{% url 'seller-list' %}">Sellers</a>
-    &nbsp;&nbsp;|&nbsp;&nbsp;
-    Hello, {{ user.username }} &mdash;
-   
+  <title>{% block title %}AutoHub{% endblock %} — AutoHub Dealerships</title>
 
-    <button hx-post="{% url 'logout' %}" 
-            hx-target="body"
-            hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' >Logout</button>
-    
-  {% else %}
-    <a href="{% url 'login' %}">Login</a> |
-    <a href="{% url 'register' %}">Register</a>
-  {% endif %}
-</nav>
-  <hr>
-  <main>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- DaisyUI (after Tailwind) -->
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css"
+        rel="stylesheet">
+
+  <!-- HTMX -->
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<!--
+  hx-headers sends the Django CSRF token with every HTMX request.
+  This is required for hx-delete to work without a 403 Forbidden.
+-->
+<body class="min-h-screen flex flex-col bg-base-100"
+      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+
+
+  <!-- ═══════════════════════════════ NAVBAR ══════════════════════════════ -->
+  <div class="navbar bg-base-300 shadow-lg px-4">
+
+    <!-- Brand -->
+    <div class="navbar-start">
+      <a href="{% url 'landing' %}"
+         class="btn btn-ghost text-xl font-bold tracking-wide">
+        🚗 AutoHub
+      </a>
+    </div>
+
+    <!-- Desktop nav links -->
+    <div class="navbar-center hidden lg:flex gap-1">
+      {% if user.is_authenticated %}
+        <a href="{% url 'branch-list' %}" class="btn btn-ghost btn-sm">Branches</a>
+        <a href="{% url 'car-list' %}"    class="btn btn-ghost btn-sm">Cars</a>
+        <a href="{% url 'seller-list' %}" class="btn btn-ghost btn-sm">Sellers</a>
+      {% endif %}
+    </div>
+
+    <!-- Right side -->
+    <div class="navbar-end gap-2">
+      {% if user.is_authenticated %}
+
+        <!-- Mobile hamburger -->
+        <div class="dropdown dropdown-end lg:hidden">
+          <label tabindex="0" class="btn btn-ghost btn-circle">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor"
+                 viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                    stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </label>
+          <ul tabindex="0"
+              class="menu menu-sm dropdown-content bg-base-200 rounded-box
+                     z-50 mt-3 w-52 p-2 shadow">
+            <li><a href="{% url 'branch-list' %}">Branches</a></li>
+            <li><a href="{% url 'car-list' %}">Cars</a></li>
+            <li><a href="{% url 'seller-list' %}">Sellers</a></li>
+          </ul>
+        </div>
+
+        <!-- User avatar dropdown -->
+        <div class="dropdown dropdown-end">
+          <label tabindex="0"
+                 class="btn btn-ghost btn-circle avatar placeholder">
+            <div class="bg-primary text-primary-content rounded-full w-9">
+              <span class="text-sm font-bold">
+                {{ user.username|first|upper }}
+              </span>
+            </div>
+          </label>
+          <ul tabindex="0"
+              class="menu menu-sm dropdown-content bg-base-200 rounded-box
+                     z-50 mt-3 w-48 p-2 shadow">
+            <li class="menu-title px-4 py-2 text-xs opacity-60">
+              {{ user.username }}
+            </li>
+            <li>
+              <!--
+                Logout MUST be a POST form — Django 5+ rejects GET /logout/
+                with 405 Method Not Allowed.
+              -->
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="w-full text-left text-error">
+                  Logout
+                </button>
+              </form>
+            </li>
+          </ul>
+        </div>
+
+      {% else %}
+        <!-- Opens the auth modal defined below -->
+        <button onclick="auth_modal.showModal()"
+                class="btn btn-primary btn-sm">
+          Login / Register
+        </button>
+      {% endif %}
+    </div>
+  </div><!-- /navbar -->
+
+
+  <!-- ═══════════════════════════ MAIN CONTENT ════════════════════════════ -->
+  <main class="flex-1 container mx-auto px-4 py-8 max-w-6xl">
     {% block content %}{% endblock %}
   </main>
 
-  <!-- HTMX from CDN — no installation needed -->
-  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+  <!-- ══════════════════════════════ FOOTER ═══════════════════════════════ -->
+  <footer class="footer footer-center bg-base-300 text-base-content p-6 mt-auto">
+    <aside>
+      <p class="font-bold text-lg">🚗 AutoHub Dealerships</p>
+      <p class="text-sm opacity-60">
+        4 branches &mdash; Toronto, Mississauga &amp; Scarborough
+      </p>
+      <p class="text-xs opacity-40 mt-1">
+        &copy; {% now "Y" %} AutoHub. Built with Django + HTMX + DaisyUI.
+      </p>
+    </aside>
+  </footer>
+
+
+  <!-- ══════════════════════════ TOAST CONTAINER ══════════════════════════
+       Always rendered (even when empty) so that HTMX OOB swaps from
+       CarInlineDeleteView always have a valid #toast-container target.
+  ════════════════════════════════════════════════════════════════════════ -->
+  <div id="toast-container" class="toast toast-end toast-bottom z-50">
+    {% for message in messages %}
+      <div class="alert {{ message.tags }} shadow-lg">
+        <span>{{ message }}</span>
+      </div>
+    {% endfor %}
+  </div>
+
+
+  <!-- ════════════════════════════ AUTH MODAL ═════════════════════════════ -->
+  {% include 'showroom/auth/modal.html' %}
+
+
+  <!-- Auto-dismiss toasts after 3 seconds -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        document.querySelectorAll('#toast-container .alert').forEach(el => {
+          el.style.transition = 'opacity 0.5s ease';
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 500);
+        });
+      }, 3000);
+    });
+  </script>
+
 </body>
 </html>

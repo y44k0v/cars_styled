@@ -1,26 +1,113 @@
 {% extends 'showroom/base.html' %}
 {% block title %}{{ seller }}{% endblock %}
+
 {% block content %}
-<h1>{{ seller.first_name }} {{ seller.last_name }}</h1>
-<p>Status: {% if seller.is_active %}Active{% else %}Inactive{% endif %}</p>
 
-<h2>Branches</h2>
-<ul>
-  {% for branch in seller.branches.all %}
-    <li><a href="{% url 'branch-detail' branch.pk %}">{{ branch.name }}</a></li>
-  {% empty %}
-    <li>No branches assigned.</li>
-  {% endfor %}
-</ul>
+<div class="breadcrumbs text-sm mb-6">
+  <ul>
+    <li><a href="{% url 'seller-list' %}">Sellers</a></li>
+    <li>{{ seller }}</li>
+  </ul>
+</div>
 
-<h2>Cars Managed</h2>
-<ul>
-  {% for car in cars %}
-    <li>{{ car.year }} {{ car.make }} {{ car.model }} ({{ car.branch.name }})</li>
-  {% empty %}
-    <li>No cars managed.</li>
-  {% endfor %}
-</ul>
-<br>
-<a href="{% url 'seller-list' %}">Back to Sellers</a>
+<!-- Profile card -->
+<div class="card bg-base-200 shadow mb-8">
+  <div class="card-body">
+    <div class="flex flex-wrap items-start gap-6">
+
+      <div class="avatar placeholder">
+        <div class="bg-secondary text-secondary-content rounded-full w-20">
+          <span class="text-3xl font-bold">
+            {{ seller.first_name|first }}{{ seller.last_name|first }}
+          </span>
+        </div>
+      </div>
+
+      <div class="flex-1">
+        <h1 class="text-3xl font-bold">{{ seller }}</h1>
+        <div class="flex flex-wrap gap-2 mt-2">
+          {% if seller.is_active %}
+            <div class="badge badge-success">Active</div>
+          {% else %}
+            <div class="badge badge-ghost">Inactive</div>
+          {% endif %}
+          <div class="badge badge-neutral">
+            {{ seller.cars.count }} car{{ seller.cars.count|pluralize }} managed
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <p class="text-sm text-base-content/60 mb-1">Works at:</p>
+          <div class="flex flex-wrap gap-2">
+            {% for branch in seller.branches.all %}
+              <a href="{% url 'branch-detail' branch.pk %}"
+                 class="badge badge-primary badge-outline
+                        hover:badge-primary transition-colors">
+                {{ branch.name }} — {{ branch.city }}
+              </a>
+            {% empty %}
+              <span class="text-sm text-base-content/40">No branches assigned</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <a href="{% url 'seller-update' seller.pk %}"
+         class="btn btn-warning btn-sm">✏️ Edit Seller</a>
+    </div>
+  </div>
+</div>
+
+<!-- Cars table -->
+<h2 class="text-xl font-bold mb-4">
+  Cars Managed by {{ seller.first_name }}
+</h2>
+
+{% if cars %}
+<div class="overflow-x-auto rounded-lg shadow">
+  <table class="table table-zebra w-full">
+    <thead class="bg-base-300">
+      <tr>
+        <th>Car</th>
+        <th>Year</th>
+        <th>Price</th>
+        <th>Branch</th>
+        <th>Transmission</th>
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for car in cars %}
+      <tr class="hover">
+        <td class="font-semibold">{{ car.make }} {{ car.model }}</td>
+        <td>{{ car.year }}</td>
+        <td class="text-success font-semibold">
+          ${{ car.price|floatformat:0 }}
+        </td>
+        <td>
+          <a href="{% url 'branch-detail' car.branch.pk %}"
+             class="link link-primary link-hover text-sm">
+            {{ car.branch.name }}
+          </a>
+        </td>
+        <td>
+          <div class="badge badge-ghost badge-sm">
+            {{ car.get_transmission_display }}
+          </div>
+        </td>
+        <td class="text-right">
+          <a href="{% url 'car-update' car.pk %}"
+             class="btn btn-warning btn-xs">Edit</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert">
+  <span>{{ seller.first_name }} has no cars assigned yet.</span>
+</div>
+{% endif %}
+
 {% endblock %}

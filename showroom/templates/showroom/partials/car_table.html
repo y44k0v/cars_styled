@@ -1,26 +1,59 @@
-{# This template renders with NO extends — it is a fragment, not a full page #}
-<table border="1">
-  <tr>
-    <th>Car</th><th>Year</th><th>Price</th>
-    <th>Branch</th><th>Seller</th><th>Actions</th>
-  </tr>
-  {% for car in cars %}
-    <tr id="car-{{ car.pk }}">
-      <td>{{ car.make }} {{ car.model }}</td>
-      <td>{{ car.year }}</td>
-      <td>${{ car.price }}</td>
-      <td>
-        <a href="{% url 'branch-detail' car.branch.pk %}">
-          {{ car.branch.name }}
-        </a>
-      </td>
-      <td>{{ car.seller }}</td>
-      <td>
-        <a href="{% url 'car-update' car.pk %}">Edit</a> |
-        <a href="{% url 'car-delete' car.pk %}">Delete</a>
-      </td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="6">No cars found.</td></tr>
-  {% endfor %}
-</table>
+{# Fragment — returned by CarSearchView and included by car_list.html #}
+{% if cars %}
+<div class="overflow-x-auto rounded-lg shadow">
+  <table class="table table-zebra w-full">
+    <thead class="bg-base-300">
+      <tr>
+        <th>Car</th>
+        <th>Year</th>
+        <th>Price</th>
+        <th>Transmission</th>
+        <th>Branch</th>
+        <th>Seller</th>
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for car in cars %}
+      <tr id="car-{{ car.pk }}" class="hover">
+        <td class="font-semibold">{{ car.make }} {{ car.model }}</td>
+        <td>{{ car.year }}</td>
+        <td class="font-semibold text-success">
+          ${{ car.price|floatformat:0 }}
+        </td>
+        <td>
+          <div class="badge badge-outline badge-sm">
+            {{ car.get_transmission_display }}
+          </div>
+        </td>
+        <td>
+          <a href="{% url 'branch-detail' car.branch.pk %}"
+             class="link link-hover link-primary text-sm">
+            {{ car.branch.name }}
+          </a>
+        </td>
+        <td class="text-sm">{{ car.seller }}</td>
+        <td class="text-right">
+          <div class="join">
+            <a href="{% url 'car-update' car.pk %}"
+               class="btn btn-warning btn-xs join-item">Edit</a>
+            <button
+              hx-delete="{% url 'car-inline-delete' car.pk %}"
+              hx-target="#car-{{ car.pk }}"
+              hx-swap="outerHTML"
+              hx-confirm="Permanently delete {{ car }}?"
+              class="btn btn-error btn-xs join-item">
+              Delete
+            </button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-info mt-4">
+  <span>No cars found matching your search.</span>
+</div>
+{% endif %}

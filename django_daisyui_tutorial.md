@@ -1,158 +1,215 @@
 # Django + HTMX + DaisyUI
-## Car Dealership App with Tailwind CSS, Auth Modals & Toast Notifications
+## Car Dealership App with Tailwind CSS, Auth Modal & Toast Notifications
 
 ---
 
 ## Table of Contents
 
 1. [What Changes From the Plain HTML Version](#1-what-changes-from-the-plain-html-version)
-2. [Setup — Adding Tailwind CSS & DaisyUI](#2-setup--adding-tailwind-css--daisyui)
-3. [Django Messages + Toast System](#3-django-messages--toast-system)
-4. [Views — Adding Messages to Every CRUD Action](#4-views--adding-messages-to-every-crud-action)
-5. [base.html — Navbar, Footer, Toast & Modal Shell](#5-basehtml--navbar-footer-toast--modal-shell)
-6. [Authentication Modal](#6-authentication-modal)
-7. [branch_list.html](#7-branch_listhtml)
-8. [branch_detail.html](#8-branch_detailhtml)
-9. [car_list.html](#9-car_listhtml)
-10. [partials/car_table.html](#10-partialscar_tablehtml)
-11. [car_form.html](#11-car_formhtml)
-12. [car_confirm_delete.html](#12-car_confirm_deletehtml)
-13. [seller_list.html](#13-seller_listhtml)
-14. [partials/seller_cards.html](#14-partialsseller_cardshtml)
-15. [seller_detail.html](#15-seller_detailhtml)
-16. [seller_form.html](#16-seller_formhtml)
-17. [seller_confirm_delete.html](#17-seller_confirm_deletehtml)
-18. [Template File Structure](#18-template-file-structure)
+2. [Setup — Tailwind CSS & DaisyUI](#2-setup--tailwind-css--daisyui)
+3. [Settings](#3-settings)
+4. [URLs](#4-urls)
+5. [Forms](#5-forms)
+6. [Views](#6-views)
+7. [Django Messages + Toast System](#7-django-messages--toast-system)
+8. [base.html — Navbar, Footer, Toast & Modal Shell](#8-basehtml--navbar-footer-toast--modal-shell)
+9. [auth/modal.html — Login & Register Modal](#9-authmodalhtml--login--register-modal)
+10. [landing.html — Public Home Page](#10-landinghtml--public-home-page)
+11. [branch_list.html](#11-branch_listhtml)
+12. [branch_detail.html](#12-branch_detailhtml)
+13. [car_list.html](#13-car_listhtml)
+14. [partials/car_table.html](#14-partialscar_tablehtml)
+15. [car_form.html](#15-car_formhtml)
+16. [car_confirm_delete.html](#16-car_confirm_deletehtml)
+17. [seller_list.html](#17-seller_listhtml)
+18. [partials/seller_cards.html](#18-partialsseller_cardshtml)
+19. [seller_detail.html](#19-seller_detailhtml)
+20. [seller_form.html](#20-seller_formhtml)
+21. [seller_confirm_delete.html](#21-seller_confirm_deletehtml)
+22. [Template File Structure & Checklist](#22-template-file-structure--checklist)
 
 ---
 
 ## 1. What Changes From the Plain HTML Version
 
-The models, views, URLs, and forms stay **exactly the same** as the previous tutorial. The only things we replace are:
+The models stay **exactly the same**. What changes:
 
 | Was | Now |
 |---|---|
-| No CSS | Tailwind CSS via CDN |
-| Plain `<table border="1">` | DaisyUI `table`, `card`, `badge` components |
-| Plain `<nav>` | DaisyUI `navbar` with dropdown menus |
+| No CSS | Tailwind CSS + DaisyUI via CDN |
+| Plain `<nav>` | DaisyUI `navbar` with dropdowns |
 | No footer | DaisyUI `footer` |
-| Plain login/register pages | DaisyUI `modal` triggered from the navbar |
-| No feedback after actions | Django `messages` rendered as DaisyUI `toast` + `alert` |
-| Plain `<input>` for search | DaisyUI `input` with `join` group |
-| Plain `<button>` for delete | DaisyUI `btn btn-error` with `modal` confirmation |
-
-Everything else — HTMX attributes, CBVs, `LoginRequiredMixin`, seed command — carries over unchanged.
+| Login/register on separate pages | DaisyUI `modal` with tabs, opened from the navbar |
+| Root `/` required login | Public landing page showing branches and cars |
+| No feedback after CRUD actions | Django `messages` rendered as DaisyUI colour-coded toasts |
+| Plain `<button>` inline delete | HTMX `hx-delete` with `hx-confirm` |
+| `LoginView` imported in `views.py` | `LoginView` / `LogoutView` imported only in `urls.py` |
+| Logout via GET link | Logout via POST form (required since Django 5.0) |
+| `CarInlineDeleteView` used `form_valid` | Uses `delete()` override to avoid missing `success_url` crash |
 
 ---
 
-## 2. Setup — Adding Tailwind CSS & DaisyUI
+## 2. Setup — Tailwind CSS & DaisyUI
 
-We load both libraries from a CDN. No build step, no `npm`, no config file needed for a tutorial.
+No build step needed. Both libraries load from CDN.
 
-Add these two lines inside `<head>` in your `base.html` (shown in full in section 5):
+Add to `<head>` in `base.html`:
 
 ```html
 <!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com"></script>
 
-<!-- DaisyUI component styles (must come after Tailwind) -->
-<link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet">
+<!-- DaisyUI (must come after Tailwind) -->
+<link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css"
+      rel="stylesheet">
 ```
 
-> 💡 The CDN version of Tailwind scans your HTML at runtime and injects only the classes you use. It is perfect for development and small projects. For production use the PostCSS build pipeline instead.
-
-### DaisyUI theme
-
-DaisyUI ships with 35 colour themes. We use `"night"` (a dark theme). Set it on the `<html>` tag:
+Set the DaisyUI theme on the `<html>` tag:
 
 ```html
 <html lang="en" data-theme="night">
 ```
 
-To try other themes, swap `"night"` for any of: `light`, `dark`, `cupcake`, `business`, `corporate`, `dracula`, `forest`, `aqua`, `luxury`.
+Other themes to try: `light`, `dark`, `cupcake`, `business`, `dracula`, `forest`, `luxury`.
 
 ---
 
-## 3. Django Messages + Toast System
+## 3. Settings
 
-### How Django messages work
-
-Django's messages framework lets a view attach a one-time notification to the request. The message survives a redirect and is available exactly once in the next template render.
+`dealership/settings.py` — three auth redirects and the messages framework:
 
 ```python
-# In any view:
-from django.contrib import messages
+# Where unauthenticated users are sent when hitting a protected page
+LOGIN_URL = '/login/'
 
-messages.success(request, "Car added successfully.")   # green
-messages.info(request,    "Viewing North End branch.") # blue
-messages.warning(request, "Car updated.")              # yellow
-messages.error(request,   "Car deleted.")              # red
-```
+# Where users land after a successful login
+LOGIN_REDIRECT_URL = '/'
 
-### Mapping message levels to DaisyUI alert colours
+# Where users land after logout — send to landing page, NOT /login/
+LOGOUT_REDIRECT_URL = '/'
 
-| Django level | `messages.XXX()` | DaisyUI class | Colour |
-|---|---|---|---|
-| `SUCCESS` | `messages.success` | `alert-success` | Green |
-| `INFO` | `messages.info` | `alert-info` | Blue |
-| `WARNING` | `messages.warning` | `alert-warning` | Yellow |
-| `ERROR` | `messages.error` | `alert-error` | Red |
+# django.contrib.messages is already in INSTALLED_APPS and MIDDLEWARE by default.
+# Add MESSAGE_TAGS so Django's level names map cleanly to DaisyUI alert classes.
+from django.contrib.messages import constants as message_constants
 
-### The toast snippet (goes in base.html)
-
-```html
-<!-- Toast container — fixed bottom-right corner -->
-{% if messages %}
-<div class="toast toast-end toast-bottom z-50">
-  {% for message in messages %}
-    <div class="alert
-      {% if message.tags == 'success' %}alert-success
-      {% elif message.tags == 'error' %}alert-error
-      {% elif message.tags == 'warning' %}alert-warning
-      {% else %}alert-info{% endif %}
-      shadow-lg">
-      <span>{{ message }}</span>
-    </div>
-  {% endfor %}
-</div>
-{% endif %}
-```
-
-> 💡 DaisyUI's `toast` class positions the container. `toast-end toast-bottom` puts it in the bottom-right corner. Each child `alert` is a separate notification card.
-
-### Auto-dismiss with a tiny script
-
-DaisyUI toasts do not disappear on their own. Add this script once in `base.html` to fade them out after 3 seconds:
-
-```html
-<script>
-  document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(() => {
-      document.querySelectorAll('.toast .alert').forEach(el => {
-        el.style.transition = 'opacity 0.5s';
-        el.style.opacity = '0';
-        setTimeout(() => el.remove(), 500);
-      });
-    }, 3000);
-  });
-</script>
+MESSAGE_TAGS = {
+    message_constants.DEBUG:   'alert-info',
+    message_constants.INFO:    'alert-info',
+    message_constants.SUCCESS: 'alert-success',
+    message_constants.WARNING: 'alert-warning',
+    message_constants.ERROR:   'alert-error',
+}
 ```
 
 ---
 
-## 4. Views — Adding Messages to Every CRUD Action
+## 4. URLs
 
-We override `form_valid` and `delete` methods to attach a message before every redirect. The colour convention is:
+`showroom/urls.py` — complete file.
 
-- 🟢 **Create** → `messages.success`
-- 🔵 **Read** (detail view) → `messages.info`
-- 🟡 **Update** → `messages.warning`
-- 🔴 **Delete** → `messages.error`
-
-Replace the views section of `showroom/views.py` with the full version below:
+Key points:
+- `LoginView` and `LogoutView` are imported here, **not** in `views.py`
+- The root path `/` points to the public `LandingView`
+- `/branches/` is the authenticated branch list (root is no longer `BranchListView`)
 
 ```python
-# showroom/views.py
+from django.urls import path
+from django.contrib.auth.views import LoginView, LogoutView
+from . import views
+
+urlpatterns = [
+
+    # ── Public ────────────────────────────────────────────────────────────
+    path('', views.LandingView.as_view(), name='landing'),
+
+    # ── Auth ──────────────────────────────────────────────────────────────
+    path('login/',
+         LoginView.as_view(template_name='showroom/auth/login.html'),
+         name='login'),
+    path('logout/',  LogoutView.as_view(), name='logout'),
+    path('register/', views.RegisterView.as_view(), name='register'),
+
+    # ── Branches ──────────────────────────────────────────────────────────
+    path('branches/',            views.BranchListView.as_view(),   name='branch-list'),
+    path('branches/<int:pk>/',   views.BranchDetailView.as_view(), name='branch-detail'),
+
+    # ── Cars ──────────────────────────────────────────────────────────────
+    path('cars/',                        views.CarListView.as_view(),          name='car-list'),
+    path('cars/add/',                    views.CarCreateView.as_view(),        name='car-create'),
+    path('cars/search/',                 views.CarSearchView.as_view(),        name='car-search'),
+    path('cars/<int:pk>/edit/',          views.CarUpdateView.as_view(),        name='car-update'),
+    path('cars/<int:pk>/delete/',        views.CarDeleteView.as_view(),        name='car-delete'),
+    path('cars/<int:pk>/inline-delete/', views.CarInlineDeleteView.as_view(),  name='car-inline-delete'),
+
+    # ── Sellers ───────────────────────────────────────────────────────────
+    path('sellers/',                     views.SellerListView.as_view(),   name='seller-list'),
+    path('sellers/add/',                 views.SellerCreateView.as_view(), name='seller-create'),
+    path('sellers/search/',              views.SellerSearchView.as_view(), name='seller-search'),
+    path('sellers/<int:pk>/',            views.SellerDetailView.as_view(), name='seller-detail'),
+    path('sellers/<int:pk>/edit/',       views.SellerUpdateView.as_view(), name='seller-update'),
+    path('sellers/<int:pk>/delete/',     views.SellerDeleteView.as_view(), name='seller-delete'),
+]
+```
+
+`dealership/urls.py`:
+
+```python
+from django.contrib import admin
+from django.urls import path, include
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('', include('showroom.urls')),
+]
+```
+
+---
+
+## 5. Forms
+
+`showroom/forms.py` — no changes from the base tutorial.
+
+```python
+from django import forms
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.models import User
+from .models import Car, Seller
+
+
+class CarForm(forms.ModelForm):
+    class Meta:
+        model  = Car
+        fields = ['make', 'model', 'year', 'price',
+                  'transmission', 'branch', 'seller']
+
+
+class SellerForm(forms.ModelForm):
+    class Meta:
+        model  = Seller
+        fields = ['first_name', 'last_name', 'branches', 'is_active']
+
+
+class RegisterForm(UserCreationForm):
+    email = forms.EmailField(required=False)
+
+    class Meta:
+        model  = User
+        fields = ['username', 'email', 'password1', 'password2']
+```
+
+---
+
+## 6. Views
+
+`showroom/views.py` — complete file with all fixes applied:
+
+- `LoginView` / `LogoutView` are **not** imported here (they live in `urls.py`)
+- `login` (the function) **is** imported for use inside `RegisterView`
+- `CarInlineDeleteView` overrides `delete()` instead of `form_valid()` to avoid the missing `success_url` crash
+- The name string is captured **before** `.delete()` is called
+- `LandingView` has no `LoginRequiredMixin` — it is public
+
+```python
 from django.views.generic import (
     ListView, DetailView, CreateView, UpdateView, DeleteView
 )
@@ -161,10 +218,39 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.contrib import messages
 from django.contrib.auth import login
-from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.mixins import LoginRequiredMixin
 from .models import Branch, Seller, Car
 from .forms  import CarForm, SellerForm, RegisterForm
+
+
+# ── Public ─────────────────────────────────────────────────────────────────
+
+class LandingView(ListView):
+    model               = Branch
+    template_name       = 'showroom/landing.html'
+    context_object_name = 'branches'
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['cars'] = Car.objects.select_related('branch', 'seller').order_by('-id')[:12]
+        return ctx
+
+
+# ── Auth ───────────────────────────────────────────────────────────────────
+# LoginView and LogoutView are Django built-ins wired directly in urls.py.
+# We only need RegisterView here.
+
+class RegisterView(CreateView):
+    form_class    = RegisterForm
+    template_name = 'showroom/auth/register.html'
+    success_url   = reverse_lazy('landing')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        login(self.request, self.object)
+        messages.success(self.request,
+            f'Welcome, {self.object.username}! Your account has been created.')
+        return response
 
 
 # ── Branches ───────────────────────────────────────────────────────────────
@@ -184,7 +270,6 @@ class BranchDetailView(LoginRequiredMixin, DetailView):
         ctx = super().get_context_data(**kwargs)
         ctx['cars']    = self.object.cars.select_related('seller')
         ctx['sellers'] = self.object.sellers.filter(is_active=True)
-        # 🔵 info toast on every detail view load
         messages.info(self.request, f'Viewing {self.object.name} branch.')
         return ctx
 
@@ -206,7 +291,6 @@ class CarCreateView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        # 🟢 success toast
         messages.success(self.request,
             f'{self.object} has been added to the inventory.')
         return response
@@ -220,9 +304,7 @@ class CarUpdateView(LoginRequiredMixin, UpdateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        # 🟡 warning toast
-        messages.warning(self.request,
-            f'{self.object} has been updated.')
+        messages.warning(self.request, f'{self.object} has been updated.')
         return response
 
 
@@ -232,9 +314,9 @@ class CarDeleteView(LoginRequiredMixin, DeleteView):
     success_url   = reverse_lazy('car-list')
 
     def form_valid(self, form):
+        # Capture name BEFORE deletion — self.object won't exist after
         name = str(self.object)
         response = super().form_valid(form)
-        # 🔴 error toast
         messages.error(self.request, f'{name} has been deleted.')
         return response
 
@@ -257,22 +339,21 @@ class CarSearchView(LoginRequiredMixin, ListView):
 
 
 class CarInlineDeleteView(LoginRequiredMixin, DeleteView):
+    """
+    HTMX inline delete — returns an empty 200 response so HTMX removes the row.
+
+    We override delete() instead of form_valid() because DeleteView calls
+    get_success_url() before form_valid() runs, and with no success_url set
+    it raises ImproperlyConfigured before we ever get a chance to return.
+    """
     model = Car
 
-    def form_valid(self, form):
-        name = str(self.object)
+    def delete(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        name = str(self.object)      # capture before deletion
         self.object.delete()
-        messages.error(self.request, f'{name} has been deleted.')
-        # Return the toast HTML directly so HTMX can inject it
-        toast_html = f'''
-        <tr id="car-{self.object.pk}"></tr>
-        <div hx-swap-oob="beforeend:#toast-container">
-          <div class="alert alert-error shadow-lg">
-            <span>{name} has been deleted.</span>
-          </div>
-        </div>
-        '''
-        return HttpResponse(toast_html)
+        messages.error(request, f'{name} has been deleted.')
+        return HttpResponse('')      # HTMX swaps this (empty) into the row
 
 
 # ── Sellers ────────────────────────────────────────────────────────────────
@@ -347,30 +428,30 @@ class SellerSearchView(LoginRequiredMixin, ListView):
                 Q(branches__name__icontains=q)
             ).distinct()
         return qs
-
-
-# ── Auth ───────────────────────────────────────────────────────────────────
-
-class RegisterView(CreateView):
-    form_class    = RegisterForm
-    template_name = 'showroom/auth/register.html'
-    success_url   = reverse_lazy('branch-list')
-
-    def form_valid(self, form):
-        response = super().form_valid(form)
-        login(self.request, self.object)
-        messages.success(self.request,
-            f'Welcome, {self.object.username}! Your account has been created.')
-        return response
 ```
-
-> ⚠️ `form_valid` on `DeleteView` receives a form argument in Django 4+. Always capture `str(self.object)` **before** calling `super().form_valid(form)` — after deletion `self.object` no longer exists in the database.
 
 ---
 
-## 5. base.html — Navbar, Footer, Toast & Modal Shell
+## 7. Django Messages + Toast System
 
-This is the most important template. Every other template extends it.
+### Message level → DaisyUI colour mapping
+
+| Action | View method | Django level | DaisyUI class | Colour |
+|---|---|---|---|---|
+| Create | `form_valid` on CreateView | `messages.success` | `alert-success` | 🟢 Green |
+| Read | `get_context_data` on DetailView | `messages.info` | `alert-info` | 🔵 Blue |
+| Update | `form_valid` on UpdateView | `messages.warning` | `alert-warning` | 🟡 Yellow |
+| Delete | `form_valid` / `delete()` | `messages.error` | `alert-error` | 🔴 Red |
+
+### How toasts are rendered
+
+The toast block in `base.html` reads from Django's `messages` context variable and maps each message's `tags` string (set by `MESSAGE_TAGS` in settings) to the matching DaisyUI alert class. A small script auto-dismisses them after 3 seconds.
+
+---
+
+## 8. base.html — Navbar, Footer, Toast & Modal Shell
+
+`showroom/templates/showroom/base.html`
 
 ```html
 <!DOCTYPE html>
@@ -380,10 +461,10 @@ This is the most important template. Every other template extends it.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}AutoHub{% endblock %} — AutoHub Dealerships</title>
 
-  <!-- Tailwind CSS (CDN) -->
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- DaisyUI component styles -->
+  <!-- DaisyUI (after Tailwind) -->
   <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css"
         rel="stylesheet">
 
@@ -391,25 +472,26 @@ This is the most important template. Every other template extends it.
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 </head>
 
-<!-- hx-headers sends the Django CSRF token with every HTMX request -->
+<!--
+  hx-headers sends the Django CSRF token with every HTMX request.
+  This is required for hx-delete to work without a 403 Forbidden.
+-->
 <body class="min-h-screen flex flex-col bg-base-100"
       hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 
 
-  <!-- ═══════════════════════════════════════════════
-       NAVBAR
-  ═══════════════════════════════════════════════ -->
+  <!-- ═══════════════════════════════ NAVBAR ══════════════════════════════ -->
   <div class="navbar bg-base-300 shadow-lg px-4">
 
-    <!-- Brand / Logo -->
+    <!-- Brand -->
     <div class="navbar-start">
-      <a href="{% url 'branch-list' %}"
+      <a href="{% url 'landing' %}"
          class="btn btn-ghost text-xl font-bold tracking-wide">
         🚗 AutoHub
       </a>
     </div>
 
-    <!-- Desktop links (hidden on mobile) -->
+    <!-- Desktop nav links -->
     <div class="navbar-center hidden lg:flex gap-1">
       {% if user.is_authenticated %}
         <a href="{% url 'branch-list' %}" class="btn btn-ghost btn-sm">Branches</a>
@@ -421,26 +503,29 @@ This is the most important template. Every other template extends it.
     <!-- Right side -->
     <div class="navbar-end gap-2">
       {% if user.is_authenticated %}
+
         <!-- Mobile hamburger -->
         <div class="dropdown dropdown-end lg:hidden">
           <label tabindex="0" class="btn btn-ghost btn-circle">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M4 6h16M4 12h16M4 18h16"/>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor"
+                 viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                    stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
             </svg>
           </label>
           <ul tabindex="0"
-              class="menu menu-sm dropdown-content bg-base-200 rounded-box z-50
-                     mt-3 w-52 p-2 shadow">
+              class="menu menu-sm dropdown-content bg-base-200 rounded-box
+                     z-50 mt-3 w-52 p-2 shadow">
             <li><a href="{% url 'branch-list' %}">Branches</a></li>
             <li><a href="{% url 'car-list' %}">Cars</a></li>
             <li><a href="{% url 'seller-list' %}">Sellers</a></li>
           </ul>
         </div>
 
-        <!-- User dropdown -->
+        <!-- User avatar dropdown -->
         <div class="dropdown dropdown-end">
-          <label tabindex="0" class="btn btn-ghost btn-circle avatar placeholder">
+          <label tabindex="0"
+                 class="btn btn-ghost btn-circle avatar placeholder">
             <div class="bg-primary text-primary-content rounded-full w-9">
               <span class="text-sm font-bold">
                 {{ user.username|first|upper }}
@@ -448,12 +533,16 @@ This is the most important template. Every other template extends it.
             </div>
           </label>
           <ul tabindex="0"
-              class="menu menu-sm dropdown-content bg-base-200 rounded-box z-50
-                     mt-3 w-48 p-2 shadow">
+              class="menu menu-sm dropdown-content bg-base-200 rounded-box
+                     z-50 mt-3 w-48 p-2 shadow">
             <li class="menu-title px-4 py-2 text-xs opacity-60">
               {{ user.username }}
             </li>
             <li>
+              <!--
+                Logout MUST be a POST form — Django 5+ rejects GET /logout/
+                with 405 Method Not Allowed.
+              -->
               <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
                 <button type="submit" class="w-full text-left text-error">
@@ -465,7 +554,7 @@ This is the most important template. Every other template extends it.
         </div>
 
       {% else %}
-        <!-- Login / Register buttons → open modal -->
+        <!-- Opens the auth modal defined below -->
         <button onclick="auth_modal.showModal()"
                 class="btn btn-primary btn-sm">
           Login / Register
@@ -475,22 +564,18 @@ This is the most important template. Every other template extends it.
   </div><!-- /navbar -->
 
 
-  <!-- ═══════════════════════════════════════════════
-       MAIN CONTENT
-  ═══════════════════════════════════════════════ -->
+  <!-- ═══════════════════════════ MAIN CONTENT ════════════════════════════ -->
   <main class="flex-1 container mx-auto px-4 py-8 max-w-6xl">
     {% block content %}{% endblock %}
   </main>
 
 
-  <!-- ═══════════════════════════════════════════════
-       FOOTER
-  ═══════════════════════════════════════════════ -->
+  <!-- ══════════════════════════════ FOOTER ═══════════════════════════════ -->
   <footer class="footer footer-center bg-base-300 text-base-content p-6 mt-auto">
     <aside>
       <p class="font-bold text-lg">🚗 AutoHub Dealerships</p>
       <p class="text-sm opacity-60">
-        4 branches across the city &mdash; Toronto, Mississauga, Scarborough
+        4 branches &mdash; Toronto, Mississauga &amp; Scarborough
       </p>
       <p class="text-xs opacity-40 mt-1">
         &copy; {% now "Y" %} AutoHub. Built with Django + HTMX + DaisyUI.
@@ -499,33 +584,20 @@ This is the most important template. Every other template extends it.
   </footer>
 
 
-  <!-- ═══════════════════════════════════════════════
-       TOAST NOTIFICATIONS
-       id="toast-container" lets HTMX OOB swaps inject
-       toasts from inline-delete responses
-  ═══════════════════════════════════════════════ -->
-  {% if messages %}
+  <!-- ══════════════════════════ TOAST CONTAINER ══════════════════════════
+       Always rendered (even when empty) so that HTMX OOB swaps from
+       CarInlineDeleteView always have a valid #toast-container target.
+  ════════════════════════════════════════════════════════════════════════ -->
   <div id="toast-container" class="toast toast-end toast-bottom z-50">
     {% for message in messages %}
-      <div class="alert shadow-lg
-        {% if message.tags == 'success' %}alert-success
-        {% elif message.tags == 'error' %}alert-error
-        {% elif message.tags == 'warning' %}alert-warning
-        {% else %}alert-info{% endif %}">
+      <div class="alert {{ message.tags }} shadow-lg">
         <span>{{ message }}</span>
       </div>
     {% endfor %}
   </div>
-  {% else %}
-  <!-- Empty container so HTMX OOB swaps always have a target -->
-  <div id="toast-container" class="toast toast-end toast-bottom z-50"></div>
-  {% endif %}
 
 
-  <!-- ═══════════════════════════════════════════════
-       AUTH MODAL (Login + Register tabs)
-       See section 6 for the full template explanation
-  ═══════════════════════════════════════════════ -->
+  <!-- ════════════════════════════ AUTH MODAL ═════════════════════════════ -->
   {% include 'showroom/auth/modal.html' %}
 
 
@@ -546,20 +618,22 @@ This is the most important template. Every other template extends it.
 </html>
 ```
 
+> 💡 `{{ message.tags }}` outputs the DaisyUI class directly (e.g. `alert-success`) because we mapped it in `MESSAGE_TAGS` in `settings.py`. No `{% if %}` chain needed in the template.
+
 ---
 
-## 6. Authentication Modal
+## 9. auth/modal.html — Login & Register Modal
 
-The login and register forms live inside a DaisyUI `<dialog>` modal with two tabs — so the user never leaves the current page to authenticate.
+`showroom/templates/showroom/auth/modal.html`
 
-Create `showroom/templates/showroom/auth/modal.html`:
+This file is included by `base.html` and is therefore available on every page.
 
 ```html
-<!-- DaisyUI dialog modal — id must match the onclick in the navbar -->
+<!-- Native <dialog> element styled by DaisyUI -->
 <dialog id="auth_modal" class="modal modal-bottom sm:modal-middle">
   <div class="modal-box w-full max-w-md">
 
-    <!-- Close button -->
+    <!-- Close button (top-right) -->
     <form method="dialog">
       <button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3">
         ✕
@@ -568,18 +642,18 @@ Create `showroom/templates/showroom/auth/modal.html`:
 
     <h2 class="text-2xl font-bold mb-6 text-center">Welcome to AutoHub</h2>
 
-    <!-- Tab selector -->
+    <!-- Tabs: Login | Register -->
     <div role="tablist" class="tabs tabs-bordered mb-6">
+
+      <!-- ── LOGIN TAB ─────────────────────────────────────────── -->
       <input type="radio" name="auth_tabs" role="tab"
              class="tab" aria-label="Login" checked>
       <div role="tabpanel" class="tab-content pt-4">
 
-        <!-- ── LOGIN FORM ── -->
         <form method="post" action="{% url 'login' %}">
           {% csrf_token %}
-          <!-- 'next' ensures redirect back to the current page after login -->
-          <input type="hidden" name="next"
-                 value="{{ request.path }}">
+          <!-- Redirect back to the page the user was on -->
+          <input type="hidden" name="next" value="{{ request.path }}">
 
           <div class="form-control mb-4">
             <label class="label">
@@ -604,13 +678,13 @@ Create `showroom/templates/showroom/auth/modal.html`:
           </button>
         </form>
 
-      </div><!-- /login tab panel -->
+      </div><!-- /login tab -->
 
+      <!-- ── REGISTER TAB ──────────────────────────────────────── -->
       <input type="radio" name="auth_tabs" role="tab"
              class="tab" aria-label="Register">
       <div role="tabpanel" class="tab-content pt-4">
 
-        <!-- ── REGISTER FORM ── -->
         <form method="post" action="{% url 'register' %}">
           {% csrf_token %}
 
@@ -625,7 +699,10 @@ Create `showroom/templates/showroom/auth/modal.html`:
 
           <div class="form-control mb-4">
             <label class="label">
-              <span class="label-text">Email <span class="opacity-50">(optional)</span></span>
+              <span class="label-text">
+                Email
+                <span class="opacity-50 text-xs">(optional)</span>
+              </span>
             </label>
             <input type="email" name="email"
                    placeholder="you@example.com"
@@ -655,41 +732,126 @@ Create `showroom/templates/showroom/auth/modal.html`:
           </button>
         </form>
 
-      </div><!-- /register tab panel -->
-    </div><!-- /tabs -->
+      </div><!-- /register tab -->
 
+    </div><!-- /tabs -->
   </div>
 
-  <!-- Click outside to close -->
+  <!-- Click the backdrop to close -->
   <form method="dialog" class="modal-backdrop">
     <button>close</button>
   </form>
 </dialog>
 ```
 
-> 💡 The modal uses native HTML `<dialog>` under the hood, which DaisyUI styles. `auth_modal.showModal()` (called from the navbar button's `onclick`) is a browser built-in — no JavaScript framework needed.
+---
 
-### Showing form validation errors in the modal
+## 10. landing.html — Public Home Page
 
-When login or registration fails, Django redirects back with form errors. To re-open the modal automatically and show the errors, add this snippet to `base.html` just before the closing `</body>`:
+`showroom/templates/showroom/landing.html`
+
+No login required. Shows all branches and the 12 most recent cars.
 
 ```html
-{% if form and form.errors %}
-<script>
-  // Re-open the modal if a form was submitted with errors
-  document.addEventListener('DOMContentLoaded', () => {
-    const modal = document.getElementById('auth_modal');
-    if (modal) modal.showModal();
-  });
-</script>
-{% endif %}
-```
+{% extends 'showroom/base.html' %}
+{% block title %}Welcome{% endblock %}
 
-For the full error-display version, the auth views (`LoginView`, `RegisterView`) should pass the form back to `base.html` context when there are errors. The simplest way is to override the login and register views to render `base.html` with the form in context — but for a beginner tutorial, a standalone error page (the current approach) is easier to follow.
+{% block content %}
+
+<!-- Hero -->
+<div class="hero min-h-[40vh] bg-base-200 rounded-2xl mb-12">
+  <div class="hero-content text-center">
+    <div>
+      <h1 class="text-5xl font-bold mb-4">Find Your Next Car</h1>
+      <p class="text-lg text-base-content/60 max-w-md mx-auto mb-6">
+        Browse our inventory across {{ branches|length }} branch{{ branches|length|pluralize:"es" }}.
+        Log in to manage listings.
+      </p>
+      {% if user.is_authenticated %}
+        <a href="{% url 'car-list' %}" class="btn btn-primary btn-lg">
+          Go to Dashboard →
+        </a>
+      {% else %}
+        <button onclick="auth_modal.showModal()"
+                class="btn btn-primary btn-lg">
+          Login to Manage Inventory
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Branches -->
+<h2 class="text-2xl font-bold mb-4">Our Branches</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-12">
+  {% for branch in branches %}
+  <div class="card bg-base-200 shadow">
+    <div class="card-body p-4">
+      <h3 class="card-title text-base">{{ branch.name }}</h3>
+      <p class="text-sm text-base-content/60">{{ branch.city }}</p>
+      <div class="flex gap-2 mt-2">
+        <div class="badge badge-ghost badge-sm">
+          🚗 {{ branch.cars.count }} car{{ branch.cars.count|pluralize }}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-span-4">
+    <div class="alert alert-info">
+      <span>No branches yet. Run <code>python manage.py seed</code>.</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Latest Cars -->
+<h2 class="text-2xl font-bold mb-4">Latest Listings</h2>
+{% if cars %}
+<div class="overflow-x-auto rounded-lg shadow">
+  <table class="table table-zebra w-full">
+    <thead class="bg-base-300">
+      <tr>
+        <th>Car</th>
+        <th>Year</th>
+        <th>Price</th>
+        <th>Transmission</th>
+        <th>Branch</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for car in cars %}
+      <tr class="hover">
+        <td class="font-semibold">{{ car.make }} {{ car.model }}</td>
+        <td>{{ car.year }}</td>
+        <td class="text-success font-semibold">
+          ${{ car.price|floatformat:0 }}
+        </td>
+        <td>
+          <div class="badge badge-ghost badge-sm">
+            {{ car.get_transmission_display }}
+          </div>
+        </td>
+        <td class="text-sm">{{ car.branch.name }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+  <span>No cars listed yet.</span>
+</div>
+{% endif %}
+
+{% endblock %}
+```
 
 ---
 
-## 7. branch_list.html
+## 11. branch_list.html
+
+`showroom/templates/showroom/branch_list.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -705,14 +867,11 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
   </div>
 </div>
 
-<!-- Branch cards grid -->
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
   {% for branch in branches %}
-  <div class="card bg-base-200 shadow-md hover:shadow-xl
-              transition-shadow duration-200">
+  <div class="card bg-base-200 shadow-md hover:shadow-xl transition-shadow duration-200">
     <div class="card-body">
 
-      <!-- Branch name + city badge -->
       <h2 class="card-title text-lg">
         {{ branch.name }}
         <div class="badge badge-primary badge-outline text-xs">
@@ -720,17 +879,14 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
         </div>
       </h2>
 
-      <!-- Opened date -->
       <p class="text-sm text-base-content/60">
         Open since {{ branch.opened_date|date:"M Y" }}
       </p>
 
-      <!-- Notes (if any) -->
       {% if branch.notes %}
       <p class="text-sm mt-2 line-clamp-2">{{ branch.notes }}</p>
       {% endif %}
 
-      <!-- Stats row -->
       <div class="flex gap-4 mt-3 text-sm">
         <span class="badge badge-ghost">
           🚗 {{ branch.cars.count }} cars
@@ -740,7 +896,6 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
         </span>
       </div>
 
-      <!-- Action -->
       <div class="card-actions justify-end mt-4">
         <a href="{% url 'branch-detail' branch.pk %}"
            class="btn btn-primary btn-sm">
@@ -753,7 +908,7 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
   {% empty %}
   <div class="col-span-4">
     <div class="alert alert-info">
-      <span>No branches found. Run <code>python manage.py seed</code> to add data.</span>
+      <span>No branches found. Run <code>python manage.py seed</code>.</span>
     </div>
   </div>
   {% endfor %}
@@ -763,7 +918,9 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
 
 ---
 
-## 8. branch_detail.html
+## 12. branch_detail.html
+
+`showroom/templates/showroom/branch_detail.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -771,7 +928,6 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
 
 {% block content %}
 
-<!-- Breadcrumb -->
 <div class="breadcrumbs text-sm mb-6">
   <ul>
     <li><a href="{% url 'branch-list' %}">Branches</a></li>
@@ -809,10 +965,9 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
   </div>
 </div>
 
-<!-- Two-column layout: sellers left, cars right -->
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-  <!-- Sellers column -->
+  <!-- Active sellers -->
   <div>
     <h2 class="text-xl font-bold mb-4">Active Sellers</h2>
     <div class="flex flex-col gap-3">
@@ -820,8 +975,7 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
       <div class="card bg-base-200 shadow-sm">
         <div class="card-body p-4 flex-row items-center gap-3">
           <div class="avatar placeholder">
-            <div class="bg-secondary text-secondary-content
-                        rounded-full w-10">
+            <div class="bg-secondary text-secondary-content rounded-full w-10">
               <span>{{ seller.first_name|first }}{{ seller.last_name|first }}</span>
             </div>
           </div>
@@ -839,13 +993,11 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
     </div>
   </div>
 
-  <!-- Cars column (spans 2 cols) -->
+  <!-- Cars (spans 2 cols) -->
   <div class="lg:col-span-2">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-xl font-bold">Cars at this Branch</h2>
-      <a href="{% url 'car-create' %}" class="btn btn-primary btn-sm">
-        + Add Car
-      </a>
+      <a href="{% url 'car-create' %}" class="btn btn-primary btn-sm">+ Add Car</a>
     </div>
 
     <div class="overflow-x-auto rounded-lg shadow">
@@ -878,8 +1030,6 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
               <div class="join">
                 <a href="{% url 'car-update' car.pk %}"
                    class="btn btn-warning btn-xs join-item">Edit</a>
-
-                <!-- HTMX inline delete with DaisyUI confirm modal trigger -->
                 <button
                   hx-delete="{% url 'car-inline-delete' car.pk %}"
                   hx-target="#car-{{ car.pk }}"
@@ -893,7 +1043,8 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
           </tr>
           {% empty %}
           <tr>
-            <td colspan="6" class="text-center text-base-content/50 py-8">
+            <td colspan="6"
+                class="text-center text-base-content/50 py-8">
               No cars at this branch yet.
             </td>
           </tr>
@@ -909,7 +1060,9 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
 
 ---
 
-## 9. car_list.html
+## 13. car_list.html
+
+`showroom/templates/showroom/car_list.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -921,17 +1074,14 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
     <h1 class="text-3xl font-bold">Car Inventory</h1>
     <p class="text-base-content/60 mt-1">All vehicles across all branches</p>
   </div>
-  <a href="{% url 'car-create' %}" class="btn btn-primary">
-    + Add Car
-  </a>
+  <a href="{% url 'car-create' %}" class="btn btn-primary">+ Add Car</a>
 </div>
 
-<!-- Search bar -->
 <!--
-  hx-get      → calls CarSearchView which returns the partial
-  hx-trigger  → fires on keyup with 300ms debounce
-  hx-target   → replaces the content of #car-results
-  hx-swap     → replaces innerHTML of the target div
+  HTMX live search:
+  hx-get     → CarSearchView returns partials/car_table.html
+  hx-trigger → fires 300 ms after the user stops typing
+  hx-target  → swaps the content of #car-results
 -->
 <div class="form-control mb-6">
   <div class="join w-full max-w-md">
@@ -945,13 +1095,10 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
       hx-swap="innerHTML"
       class="input input-bordered join-item w-full"
     >
-    <button class="btn join-item btn-neutral">
-      🔍
-    </button>
+    <button class="btn join-item btn-neutral">🔍</button>
   </div>
 </div>
 
-<!-- Results container (initial render + HTMX swap target) -->
 <div id="car-results">
   {% include 'showroom/partials/car_table.html' %}
 </div>
@@ -960,12 +1107,14 @@ For the full error-display version, the auth views (`LoginView`, `RegisterView`)
 
 ---
 
-## 10. partials/car_table.html
+## 14. partials/car_table.html
 
-This partial has **no `{% extends %}`**. It is a fragment returned by `CarSearchView` and also used by `{% include %}` in `car_list.html` for the initial render.
+`showroom/templates/showroom/partials/car_table.html`
+
+> ⚠️ No `{% extends %}` — this is a fragment, not a full page.
 
 ```html
-{# Fragment only — no {% extends %} #}
+{# Fragment — returned by CarSearchView and included by car_list.html #}
 {% if cars %}
 <div class="overflow-x-auto rounded-lg shadow">
   <table class="table table-zebra w-full">
@@ -1028,9 +1177,11 @@ This partial has **no `{% extends %}`**. It is a fragment returned by `CarSearch
 
 ---
 
-## 11. car_form.html
+## 15. car_form.html
 
-This template handles both **create** and **update**. Django sets `object` only for update, so we use it to adjust the title and button label.
+`showroom/templates/showroom/car_form.html`
+
+Used for both create and update. `object` is set by Django only on update.
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -1038,7 +1189,6 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 {% block content %}
 
-<!-- Breadcrumb -->
 <div class="breadcrumbs text-sm mb-6">
   <ul>
     <li><a href="{% url 'car-list' %}">Cars</a></li>
@@ -1051,11 +1201,7 @@ This template handles both **create** and **update**. Django sets `object` only 
     <div class="card-body">
 
       <h1 class="card-title text-2xl mb-4">
-        {% if object %}
-          ✏️ Edit {{ object }}
-        {% else %}
-          🚗 Add a New Car
-        {% endif %}
+        {% if object %}✏️ Edit {{ object }}{% else %}🚗 Add a New Car{% endif %}
       </h1>
 
       <form method="post" novalidate>
@@ -1095,7 +1241,7 @@ This template handles both **create** and **update**. Django sets `object` only 
           {% endfor %}
         </div>
 
-        <!-- Year + Price row -->
+        <!-- Year + Price -->
         <div class="grid grid-cols-2 gap-4 mb-4">
           <div class="form-control">
             <label class="label" for="id_year">
@@ -1193,7 +1339,7 @@ This template handles both **create** and **update**. Django sets `object` only 
           </select>
         </div>
 
-        <!-- Buttons -->
+        <!-- Actions -->
         <div class="card-actions justify-end gap-2">
           <a href="{% url 'car-list' %}" class="btn btn-ghost">Cancel</a>
           <button type="submit"
@@ -1211,7 +1357,9 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 ---
 
-## 12. car_confirm_delete.html
+## 16. car_confirm_delete.html
+
+`showroom/templates/showroom/car_confirm_delete.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -1250,7 +1398,9 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 ---
 
-## 13. seller_list.html
+## 17. seller_list.html
+
+`showroom/templates/showroom/seller_list.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -1262,12 +1412,13 @@ This template handles both **create** and **update**. Django sets `object` only 
     <h1 class="text-3xl font-bold">Sellers</h1>
     <p class="text-base-content/60 mt-1">All sales staff across all branches</p>
   </div>
-  <a href="{% url 'seller-create' %}" class="btn btn-primary">
-    + Add Seller
-  </a>
+  <a href="{% url 'seller-create' %}" class="btn btn-primary">+ Add Seller</a>
 </div>
 
-<!-- Search bar -->
+<!--
+  HTMX live search — same pattern as car_list.html
+  SellerSearchView returns partials/seller_cards.html
+-->
 <div class="form-control mb-6">
   <div class="join w-full max-w-md">
     <input
@@ -1284,7 +1435,6 @@ This template handles both **create** and **update**. Django sets `object` only 
   </div>
 </div>
 
-<!-- Results container -->
 <div id="seller-results">
   {% include 'showroom/partials/seller_cards.html' %}
 </div>
@@ -1293,23 +1443,25 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 ---
 
-## 14. partials/seller_cards.html
+## 18. partials/seller_cards.html
+
+`showroom/templates/showroom/partials/seller_cards.html`
+
+> ⚠️ No `{% extends %}` — this is a fragment.
 
 ```html
-{# Fragment only — no {% extends %} #}
+{# Fragment — returned by SellerSearchView and included by seller_list.html #}
 {% if sellers %}
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
   {% for seller in sellers %}
   <div id="seller-{{ seller.pk }}"
-       class="card bg-base-200 shadow hover:shadow-lg
-              transition-shadow duration-200">
+       class="card bg-base-200 shadow hover:shadow-lg transition-shadow duration-200">
     <div class="card-body p-5">
 
       <!-- Avatar + name -->
       <div class="flex items-center gap-3 mb-3">
         <div class="avatar placeholder">
-          <div class="bg-secondary text-secondary-content
-                      rounded-full w-12">
+          <div class="bg-secondary text-secondary-content rounded-full w-12">
             <span class="text-lg font-bold">
               {{ seller.first_name|first }}{{ seller.last_name|first }}
             </span>
@@ -1328,12 +1480,12 @@ This template handles both **create** and **update**. Django sets `object` only 
         </div>
       </div>
 
-      <!-- Branches -->
+      <!-- Branch badges -->
       <div class="flex flex-wrap gap-1 mb-4">
         {% for branch in seller.branches.all %}
           <a href="{% url 'branch-detail' branch.pk %}"
-             class="badge badge-outline badge-primary badge-sm hover:badge-primary
-                    transition-colors">
+             class="badge badge-outline badge-primary badge-sm
+                    hover:badge-primary transition-colors">
             {{ branch.name }}
           </a>
         {% empty %}
@@ -1341,7 +1493,7 @@ This template handles both **create** and **update**. Django sets `object` only 
         {% endfor %}
       </div>
 
-      <!-- Action buttons -->
+      <!-- Actions -->
       <div class="card-actions justify-end">
         <a href="{% url 'seller-update' seller.pk %}"
            class="btn btn-warning btn-xs">Edit</a>
@@ -1362,7 +1514,9 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 ---
 
-## 15. seller_detail.html
+## 19. seller_detail.html
+
+`showroom/templates/showroom/seller_detail.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -1370,7 +1524,6 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 {% block content %}
 
-<!-- Breadcrumb -->
 <div class="breadcrumbs text-sm mb-6">
   <ul>
     <li><a href="{% url 'seller-list' %}">Sellers</a></li>
@@ -1378,12 +1531,11 @@ This template handles both **create** and **update**. Django sets `object` only 
   </ul>
 </div>
 
-<!-- Profile hero card -->
+<!-- Profile card -->
 <div class="card bg-base-200 shadow mb-8">
   <div class="card-body">
     <div class="flex flex-wrap items-start gap-6">
 
-      <!-- Avatar -->
       <div class="avatar placeholder">
         <div class="bg-secondary text-secondary-content rounded-full w-20">
           <span class="text-3xl font-bold">
@@ -1392,7 +1544,6 @@ This template handles both **create** and **update**. Django sets `object` only 
         </div>
       </div>
 
-      <!-- Info -->
       <div class="flex-1">
         <h1 class="text-3xl font-bold">{{ seller }}</h1>
         <div class="flex flex-wrap gap-2 mt-2">
@@ -1406,14 +1557,13 @@ This template handles both **create** and **update**. Django sets `object` only 
           </div>
         </div>
 
-        <!-- Branches -->
         <div class="mt-3">
           <p class="text-sm text-base-content/60 mb-1">Works at:</p>
           <div class="flex flex-wrap gap-2">
             {% for branch in seller.branches.all %}
               <a href="{% url 'branch-detail' branch.pk %}"
-                 class="badge badge-primary badge-outline hover:badge-primary
-                        transition-colors">
+                 class="badge badge-primary badge-outline
+                        hover:badge-primary transition-colors">
                 {{ branch.name }} — {{ branch.city }}
               </a>
             {% empty %}
@@ -1423,16 +1573,13 @@ This template handles both **create** and **update**. Django sets `object` only 
         </div>
       </div>
 
-      <!-- Edit button -->
       <a href="{% url 'seller-update' seller.pk %}"
-         class="btn btn-warning btn-sm">
-        ✏️ Edit Seller
-      </a>
+         class="btn btn-warning btn-sm">✏️ Edit Seller</a>
     </div>
   </div>
 </div>
 
-<!-- Cars managed by this seller -->
+<!-- Cars table -->
 <h2 class="text-xl font-bold mb-4">
   Cars Managed by {{ seller.first_name }}
 </h2>
@@ -1479,7 +1626,7 @@ This template handles both **create** and **update**. Django sets `object` only 
   </table>
 </div>
 {% else %}
-<div class="alert alert-ghost">
+<div class="alert">
   <span>{{ seller.first_name }} has no cars assigned yet.</span>
 </div>
 {% endif %}
@@ -1489,7 +1636,9 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 ---
 
-## 16. seller_form.html
+## 20. seller_form.html
+
+`showroom/templates/showroom/seller_form.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -1497,7 +1646,6 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 {% block content %}
 
-<!-- Breadcrumb -->
 <div class="breadcrumbs text-sm mb-6">
   <ul>
     <li><a href="{% url 'seller-list' %}">Sellers</a></li>
@@ -1552,7 +1700,9 @@ This template handles both **create** and **update**. Django sets `object` only 
         <div class="form-control mb-4">
           <label class="label">
             <span class="label-text font-medium">Branches</span>
-            <span class="label-text-alt opacity-60">Hold Ctrl/Cmd to select multiple</span>
+            <span class="label-text-alt opacity-60">
+              Hold Ctrl / Cmd to select multiple
+            </span>
           </label>
           <select name="branches" id="id_branches" multiple
                   class="select select-bordered w-full h-32">
@@ -1565,7 +1715,7 @@ This template handles both **create** and **update**. Django sets `object` only 
           </select>
         </div>
 
-        <!-- Is active -->
+        <!-- Is active toggle -->
         <div class="form-control mb-6">
           <label class="label cursor-pointer justify-start gap-4">
             <input type="checkbox" name="is_active" id="id_is_active"
@@ -1575,7 +1725,7 @@ This template handles both **create** and **update**. Django sets `object` only 
           </label>
         </div>
 
-        <!-- Buttons -->
+        <!-- Actions -->
         <div class="card-actions justify-end gap-2">
           <a href="{% url 'seller-list' %}" class="btn btn-ghost">Cancel</a>
           <button type="submit"
@@ -1593,7 +1743,9 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 ---
 
-## 17. seller_confirm_delete.html
+## 21. seller_confirm_delete.html
+
+`showroom/templates/showroom/seller_confirm_delete.html`
 
 ```html
 {% extends 'showroom/base.html' %}
@@ -1609,11 +1761,11 @@ This template handles both **create** and **update**. Django sets `object` only 
       <p class="text-base-content/70 mt-2">
         You are about to permanently remove
         <span class="font-bold text-base-content">{{ object }}</span>
-        from the system. Their cars will have the seller field set to empty.
-        This action cannot be undone.
+        from the system. Their assigned cars will have the seller field
+        cleared. This action cannot be undone.
       </p>
 
-      <!-- Stats warning -->
+      <!-- Impact stats -->
       <div class="stats shadow mt-4 w-full">
         <div class="stat">
           <div class="stat-title">Cars assigned</div>
@@ -1651,62 +1803,126 @@ This template handles both **create** and **update**. Django sets `object` only 
 
 ---
 
-## 18. Template File Structure
+## 22. Template File Structure & Checklist
 
-Every template file in the project, in the location Django expects it:
+### Complete file tree
 
 ```
 showroom/
 └── templates/
     └── showroom/
-        ├── base.html                     ← Section 5
+        ├── base.html                     ← Section 8
+        ├── landing.html                  ← Section 10  (public, no login needed)
         ├── auth/
-        │   └── modal.html                ← Section 6
-        ├── branch_list.html              ← Section 7
-        ├── branch_detail.html            ← Section 8
-        ├── car_list.html                 ← Section 9
-        ├── car_form.html                 ← Section 11
-        ├── car_confirm_delete.html       ← Section 12
-        ├── seller_list.html              ← Section 13
-        ├── seller_detail.html            ← Section 15
-        ├── seller_form.html              ← Section 16
-        ├── seller_confirm_delete.html    ← Section 17
+        │   ├── modal.html                ← Section 9   (included by base.html)
+        │   ├── login.html                ← used by LoginView in urls.py
+        │   └── register.html             ← used by RegisterView
+        ├── branch_list.html              ← Section 11
+        ├── branch_detail.html            ← Section 12
+        ├── car_list.html                 ← Section 13
+        ├── car_form.html                 ← Section 15  (create + update)
+        ├── car_confirm_delete.html       ← Section 16
+        ├── seller_list.html              ← Section 17
+        ├── seller_detail.html            ← Section 19
+        ├── seller_form.html              ← Section 20  (create + update)
+        ├── seller_confirm_delete.html    ← Section 21
         └── partials/
-            ├── car_table.html            ← Section 10
-            └── seller_cards.html         ← Section 14
+            ├── car_table.html            ← Section 14  (no {% extends %})
+            └── seller_cards.html         ← Section 18  (no {% extends %})
 ```
+
+### auth/login.html
+
+This template is used by Django's built-in `LoginView`. Keep it minimal:
+
+```html
+{% extends 'showroom/base.html' %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="max-w-sm mx-auto mt-20">
+  <div class="card bg-base-200 shadow-lg">
+    <div class="card-body">
+      <h1 class="card-title text-2xl mb-4">Login</h1>
+      {% if form.errors %}
+        <div class="alert alert-error mb-4">
+          <span>Username or password is incorrect.</span>
+        </div>
+      {% endif %}
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary w-full mt-4">
+          Log in
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+```
+
+### auth/register.html
+
+Fallback page used when JavaScript is disabled:
+
+```html
+{% extends 'showroom/base.html' %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="max-w-sm mx-auto mt-20">
+  <div class="card bg-base-200 shadow-lg">
+    <div class="card-body">
+      <h1 class="card-title text-2xl mb-4">Create Account</h1>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-success w-full mt-4">
+          Register
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+```
+
+---
+
+### Pre-flight checklist
+
+- [ ] `settings.py` has `LOGIN_URL`, `LOGIN_REDIRECT_URL`, and `LOGOUT_REDIRECT_URL = '/'`
+- [ ] `settings.py` has the `MESSAGE_TAGS` dict
+- [ ] `urls.py` imports `LoginView` / `LogoutView` — they are **not** in `views.py`
+- [ ] Root URL `/` points to `LandingView` (no `LoginRequiredMixin`)
+- [ ] Authenticated branch list is at `/branches/` not `/`
+- [ ] Logout is a `<form method="post">` everywhere — never an `<a href>`
+- [ ] `CarInlineDeleteView` overrides `delete()`, not `form_valid()`
+- [ ] `id="toast-container"` div is always present in `base.html` even when empty
+- [ ] `{% include 'showroom/auth/modal.html' %}` is in `base.html`
+- [ ] `partials/car_table.html` and `partials/seller_cards.html` have **no** `{% extends %}`
+- [ ] Tailwind `<script>` comes before the DaisyUI `<link>` in `<head>`
+- [ ] `data-theme="night"` is on the `<html>` tag
 
 ### DaisyUI component quick reference
 
-| Component | Classes used | Used in |
+| Component | Key classes | Used in |
 |---|---|---|
-| Navbar | `navbar navbar-start navbar-center navbar-end` | base.html |
-| Dropdown | `dropdown dropdown-end menu` | Navbar mobile menu, user menu |
-| Modal / Dialog | `modal modal-box modal-backdrop` | Auth modal |
+| Navbar | `navbar navbar-start navbar-end` | base.html |
+| Dropdown | `dropdown dropdown-end menu` | Nav menus |
+| Modal | `modal modal-box modal-backdrop` | Auth modal |
 | Tabs | `tabs tabs-bordered tab tab-content` | Auth modal |
-| Card | `card card-body card-title card-actions` | Branches, forms, delete pages |
+| Hero | `hero hero-content` | landing.html |
+| Card | `card card-body card-title card-actions` | Branches, forms |
 | Table | `table table-zebra` | Cars, seller detail |
-| Badge | `badge badge-primary badge-success` | Status labels, branch tags |
-| Button | `btn btn-primary btn-warning btn-error` | All action buttons |
+| Badge | `badge badge-primary badge-success` | Status, branch tags |
+| Stats | `stats stat stat-value` | Branch detail, delete confirm |
+| Avatar | `avatar placeholder` | Seller initials |
+| Alert | `alert alert-success/info/warning/error` | Toasts, empty states |
+| Toast | `toast toast-end toast-bottom` | Notification container |
+| Button | `btn btn-primary btn-warning btn-error` | All actions |
 | Input | `input input-bordered input-error` | Forms, search |
-| Select | `select select-bordered` | Form dropdowns |
-| Toggle | `toggle toggle-success` | is_active checkbox |
-| Join | `join join-item` | Search bar button group, action button groups |
-| Alert | `alert alert-success alert-info alert-warning alert-error` | Toast notifications, empty states |
-| Toast | `toast toast-end toast-bottom` | Toast container |
-| Stats | `stats stat stat-title stat-value` | Branch detail header, delete warning |
-| Avatar | `avatar avatar-placeholder` | Seller initials |
-| Breadcrumbs | `breadcrumbs` | Form pages, detail pages |
+| Select | `select select-bordered` | Dropdowns |
+| Toggle | `toggle toggle-success` | is_active field |
+| Join | `join join-item` | Search bar, button groups |
+| Breadcrumbs | `breadcrumbs` | Form and detail pages |
 | Footer | `footer footer-center` | base.html |
-
-### Checklist
-
-- [ ] Tailwind CDN `<script>` tag is in `<head>` of `base.html`
-- [ ] DaisyUI CDN `<link>` tag is in `<head>` **after** the Tailwind script
-- [ ] `data-theme="night"` is on the `<html>` tag
-- [ ] `{% include 'showroom/auth/modal.html' %}` is in `base.html`
-- [ ] `id="toast-container"` exists in `base.html` even when there are no messages
-- [ ] `hx-headers` with `csrf_token` is on `<body>` in `base.html`
-- [ ] `{% now "Y" %}` works — confirm `django.contrib.humanize` is not required (it is a built-in template tag, no extra app needed)
-- [ ] `messages.success/warning/error/info` calls are in every `form_valid` override in `views.py`
-- [ ] `partials/car_table.html` and `partials/seller_cards.html` do **not** have `{% extends %}`
